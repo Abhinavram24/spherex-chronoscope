@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+import gc
 import io
 
 import numpy as np
@@ -92,6 +93,52 @@ def _reproject_2d(
     return sampled
 
 
+def _reproject_3d_vectorized(
+    cube_3d: np.ndarray,
+    in_wcs: WCS,
+    target_wcs: WCS,
+    shape_out: tuple[int, int],
+    order: int = 1,
+    fill_value: float = np.nan,
+) -> np.ndarray:
+    _, h_in, w_in = cube_3d.shape
+    ny_out, nx_out = shape_out
+    yy_out, xx_out = np.mgrid[0:ny_out, 0:nx_out]
+    ra_grid, dec_grid = target_wcs.all_pix2world(xx_out, yy_out, 0)
+    xx_in, yy_in = in_wcs.all_world2pix(ra_grid, dec_grid, 0)
+
+    if order == 0:
+        yn = np.rint(yy_in).astype(np.int32)
+        xn = np.rint(xx_in).astype(np.int32)
+        inside = (yn >= 0) & (yn < h_in) & (xn >= 0) & (xn < w_in)
+        ync = np.clip(yn, 0, max(h_in - 1, 0))
+        xnc = np.clip(xn, 0, max(w_in - 1, 0))
+        gathered = cube_3d[:, ync, xnc]
+        return np.where(inside[None, :, :], gathered, fill_value)
+
+    y0 = np.floor(yy_in).astype(np.int32)
+    x0 = np.floor(xx_in).astype(np.int32)
+    wy = (yy_in - y0)[None, :, :].astype(np.float32)
+    wx = (xx_in - x0)[None, :, :].astype(np.float32)
+    inside = (y0 >= 0) & (y0 < h_in - 1) & (x0 >= 0) & (x0 < w_in - 1)
+    y0c = np.clip(y0, 0, max(h_in - 2, 0))
+    x0c = np.clip(x0, 0, max(w_in - 2, 0))
+    y1c = np.clip(y0c + 1, 0, max(h_in - 1, 0))
+    x1c = np.clip(x0c + 1, 0, max(w_in - 1, 0))
+
+    c00 = cube_3d[:, y0c, x0c]
+    c01 = cube_3d[:, y0c, x1c]
+    c10 = cube_3d[:, y1c, x0c]
+    c11 = cube_3d[:, y1c, x1c]
+    interp = (
+        (1.0 - wy) * (1.0 - wx) * c00
+        + (1.0 - wy) * wx * c01
+        + wy * (1.0 - wx) * c10
+        + wy * wx * c11
+    )
+    return np.where(inside[None, :, :], interp, fill_value).astype(np.float32)
+
+
 def _extract_2d_wcs(header: fits.Header) -> WCS:
     w = WCS(header)
     return w.celestial
@@ -118,10 +165,6 @@ def load_and_align_mef_epoch(
     shape_out: tuple[int, int],
     source_mode: str,
 ) -> AlignedEpochCube:
-    """
-    Loads either a single 3D 102-band MEF FITS file or a list of 2D IRSA LVF channel MEFs,
-    reprojecting all spatial planes onto `target_wcs`.
-    """
     band_table = get_band_table()
     lambdas = np.array([b["lambda_um"] for b in band_table], dtype=np.float32)
     n_bands = len(band_table)
@@ -170,40 +213,16 @@ def load_and_align_mef_epoch(
                 var_data = np.asarray(var_hdu.data, dtype=np.float32) if var_hdu is not None else np.full_like(data, 0.01)
                 flg_data = np.asarray(flg_hdu.data, dtype=np.int32) if flg_hdu is not None else np.zeros_like(data, dtype=np.int32)
 
-                yy_out, xx_out = np.mgrid[0:ny_out, 0:nx_out]
-                ra_grid, dec_grid = target_wcs.all_pix2world(xx_out, yy_out, 0)
-                xx_in, yy_in = in_wcs.all_world2pix(ra_grid, dec_grid, 0)
-
-                for ch in range(n_ch):
-                    flux_cube[ch] = map_coordinates(
-                        np.nan_to_num(data[ch], nan=0.0),
-                        [yy_in, xx_in],
-                        order=1,
-                        mode="constant",
-                        cval=np.nan,
-                        prefilter=False,
-                    ).astype(np.float32)
-                    var_cube[ch] = map_coordinates(
-                        np.nan_to_num(var_data[ch], nan=1.0),
-                        [yy_in, xx_in],
-                        order=1,
-                        mode="constant",
-                        cval=np.nan,
-                        prefilter=False,
-                    ).astype(np.float32)
-                    flag_cube[ch] = map_coordinates(
-                        flg_data[ch],
-                        [yy_in, xx_in],
-                        order=0,
-                        mode="constant",
-                        cval=0,
-                        prefilter=False,
-                    ).astype(np.int32)
+                flux_cube[:n_ch] = _reproject_3d_vectorized(data[:n_ch], in_wcs, target_wcs, shape_out, order=1, fill_value=np.nan)
+                var_cube[:n_ch] = _reproject_3d_vectorized(var_data[:n_ch], in_wcs, target_wcs, shape_out, order=1, fill_value=np.nan)
+                flag_cube[:n_ch] = _reproject_3d_vectorized(flg_data[:n_ch], in_wcs, target_wcs, shape_out, order=0, fill_value=0).astype(np.int32)
 
                 if zodi_hdu is not None and zodi_hdu.data.ndim == 2:
                     z_reproj = _reproject_2d(zodi_hdu.data, in_wcs, target_wcs, shape_out, order=1, fill_value=0.0)
                     zodi_accum += np.nan_to_num(z_reproj, nan=0.0)
                     zodi_count += 1
+
+                del data, var_data, flg_data
 
             elif data.ndim == 2:
                 wave_um = float(
@@ -237,6 +256,8 @@ def load_and_align_mef_epoch(
                     zodi_accum += np.nan_to_num(z_reproj, nan=0.0)
                     zodi_count += 1
 
+        gc.collect()
+
     if not is_3d_mef:
         has_wt = lvf_wt > 0
         flux_cube = np.where(has_wt, lvf_wsum / np.maximum(lvf_wt, 1e-12), np.nan).astype(np.float32)
@@ -261,7 +282,6 @@ def load_and_align_mef_epoch(
 
 
 def coadd_arrays(epoch: AlignedEpochCube, array_selection: str = "all") -> dict[str, Any]:
-    """Inverse-variance co-addition across all 102 bands or a single detector array (1..6)."""
     band_table = get_band_table()
     if array_selection == "all":
         indices = [b["band_idx"] for b in band_table]
