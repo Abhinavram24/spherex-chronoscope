@@ -1,0 +1,140 @@
+irsa:
+  sia_url: "https://irsa.ipac.caltech.edu/SIA"
+  timeout_seconds: 3.0
+  max_downloads_per_epoch: 12
+  default_mode: "auto"
+  collections:
+    - epoch_id: "QR1"
+      collection: "spherex_qr1"
+      label: "Quick Release 1 (2025-07)"
+      mjd: 60871.0
+      date_obs: "2025-07-15"
+    - epoch_id: "DR1"
+      collection: "spherex_dr1"
+      label: "Data Release 1 (2026-01)"
+      mjd: 61055.0
+      date_obs: "2026-01-15"
+    - epoch_id: "QR2"
+      collection: "spherex_qr2"
+      label: "Quick Release 2 (2026-07)"
+      mjd: 61236.0
+      date_obs: "2026-07-15"
+    - epoch_id: "QR3"
+      collection: "spherex_qr3"
+      label: "Quick Release 3 (2027-01)"
+      mjd: 61420.0
+      date_obs: "2027-01-15"
+
+instrument:
+  pixel_scale_arcsec: 6.2
+  arrays:
+    - array_id: 1
+      name: "Array 1 (Band 1: 0.75-1.11 um)"
+      lambda_min_um: 0.75
+      lambda_max_um: 1.11
+      n_channels: 17
+    - array_id: 2
+      name: "Array 2 (Band 2: 1.11-1.64 um)"
+      lambda_min_um: 1.11
+      lambda_max_um: 1.64
+      n_channels: 17
+    - array_id: 3
+      name: "Array 3 (Band 3: 1.64-2.42 um)"
+      lambda_min_um: 1.64
+      lambda_max_um: 2.42
+      n_channels: 17
+    - array_id: 4
+      name: "Array 4 (Band 4: 2.42-3.82 um)"
+      lambda_min_um: 2.42
+      lambda_max_um: 3.82
+      n_channels: 17
+    - array_id: 5
+      name: "Array 5 (Band 5: 3.82-4.42 um)"
+      lambda_min_um: 3.82
+      lambda_max_um: 4.42
+      n_channels: 17
+    - array_id: 6
+      name: "Array 6 (Band 6: 4.42-5.00 um)"
+      lambda_min_um: 4.42
+      lambda_max_um: 5.00
+      n_channels: 17
+
+paths:
+  benchmark_dir: "data/benchmark_fits"
+  cache_dir: "data/cache"
+
+targets:
+  - slug: "barnards_star"
+    name: "Barnard's Star"
+    category: "High Proper Motion Red Dwarf (M4V)"
+    ra_hms: "17h57m48.498s"
+    dec_dms: "+04d41m36.11s"
+    ra_deg: 269.452075
+    dec_deg: 4.693364
+    pm_ra_mas: -801.55
+    pm_dec_mas: 10362.39
+    t_eff_k: 3130.0
+    flux_scale: 48.0
+    variability_type: "none"
+    period_days: 0.0
+    notes: "Fastest proper motion star in the sky (~10.39 arcsec/yr northward). Look for a crisp dipole in QR3 - DR1."
+
+  - slug: "epsilon_indi_b"
+    name: "Epsilon Indi B"
+    category: "Binary Brown Dwarf Pair (T1 + T6)"
+    ra_hms: "22h04m10.52s"
+    dec_dms: "-56d46m57.7s"
+    ra_deg: 331.043833
+    dec_deg: -56.782694
+    pm_ra_mas: 3966.7
+    pm_dec_mas: -2536.2
+    t_eff_k: 1050.0
+    flux_scale: 16.5
+    variability_type: "none"
+    period_days: 0.0
+    notes: "Co-moving brown dwarf binary (~4.71 arcsec/yr SE) with deep CH4 & H2O bands. Widen FOV to >=8' to spot Epsilon Indi A."
+
+  - slug: "wise_0855"
+    name: "WISE 0855"
+    category: "Coldest Known Y-Dwarf (~250 K)"
+    ra_hms: "08h55m10.831s"
+    dec_dms: "-07d14m42.53s"
+    ra_deg: 133.795129
+    dec_deg: -7.245147
+    pm_ra_mas: -8118.0
+    pm_dec_mas: 680.0
+    t_eff_k: 250.0
+    flux_scale: 12.0
+    variability_type: "none"
+    period_days: 0.0
+    notes: "Ultra-cold brown dwarf (~8.15 arcsec/yr westward). Faint in Bands 1-3, bright in Bands 5-6 (3.8-5.0 um)."
+
+  - slug: "rw_aurigae"
+    name: "RW Aurigae"
+    category: "Classical T Tauri Variable Star"
+    ra_hms: "05h07m49.568s"
+    dec_dms: "+30d24m05.16s"
+    ra_deg: 76.956533
+    dec_deg: 30.401433
+    pm_ra_mas: 4.5
+    pm_dec_mas: -20.7
+    t_eff_k: 4500.0
+    flux_scale: 28.0
+    variability_type: "uxor_dip"
+    period_days: 0.0
+    notes: "Stationary young star with dust-disk occultations and NIR excess. Appears as a bright monopole residual in subtraction."
+
+  - slug: "r_draconis"
+    name: "R Draconis"
+    category: "Mira-Type AGB Pulsating Variable"
+    ra_hms: "16h32m40.23s"
+    dec_dms: "+66d45m17.9s"
+    ra_deg: 248.167625
+    dec_deg: 66.754972
+    pm_ra_mas: -14.2
+    pm_dec_mas: -15.5
+    t_eff_k: 2600.0
+    flux_scale: 42.0
+    variability_type: "mira_pulsation"
+    period_days: 245.5
+    notes: "Long-period Mira variable (P=245.5d) with deep H2O & CO absorption. Brightness shifts strongly every 6 months."
